@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<title>RBA · Duet</title>
+<style>
+body{font-family:system-ui,"Segoe UI",Arial,sans-serif;background:#f5f7f8;color:#1b2329;margin:0;padding:16px;display:flex;justify-content:center}
+main{width:100%;max-width:440px}h1{font-size:18px}.card{background:#fff;border:1px solid #ccd5da;border-radius:10px;padding:14px;margin-bottom:12px}
+.row{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid #e1e6e9}.row:last-child{border:0}
+.ok{color:#1d8a4b;font-weight:600}.bad{color:#b3261e;font-weight:600}.warn{color:#b86a00;font-weight:600}
+.m{padding:8px 0;border-bottom:1px solid #e1e6e9;font-size:14px;white-space:pre-wrap}.m b{font-size:12px;color:#5b6a73;display:block}
+textarea,input{width:100%;box-sizing:border-box;border:1px solid #ccd5da;border-radius:8px;padding:9px;font:inherit}
+button{width:100%;margin-top:8px;background:#1b6f73;color:#fff;border:0;border-radius:8px;padding:10px;font:inherit;cursor:pointer}
+.sm{font-size:12px;color:#5b6a73;margin-top:6px}.hide{display:none}
+</style></head><body><main>
+<h1>RBA · דף Duet</h1>
+<div id="login" class="card hide"><label for="k">מפתח Duet (פעם אחת)</label><input id="k" type="password" autocomplete="off">
+<button id="save">שמור</button><div class="sm">המפתח נשמר רק בדפדפן הזה. הוא לא נשלח בכתובת.</div></div>
+<div id="app" class="hide">
+<div class="card" id="state"></div>
+<div class="card" id="urgent"></div>
+<div class="card"><b>השיחה עם אלון</b><div id="thread"></div></div>
+<div class="card"><textarea id="body" rows="3" maxlength="1000" placeholder="הודעה…"></textarea>
+<button id="toMgr">שלח לאלון</button><button id="toOwner" style="background:#6a4c93">שלח לרוני</button><div class="sm" id="msg"></div></div>
+<div class="sm"><a href="#" id="forget">להסיר את המפתח מהדפדפן</a></div>
+</div>
+<script>
+const API = "https://elqaokrelwbvlzyrhmny.supabase.co/functions/v1/duet", K = "rba-duet-key";
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return isNaN(m) ? "לא ידוע" : m < 60 ? `לפני ${m} דקות` : m < 2880 ? `לפני ${Math.round(m / 60)} שעות` : `לפני ${Math.round(m / 1440)} ימים`; };
+const hm = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
+async function call(body) {
+  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-duet-key": localStorage.getItem(K) || "" }, body: JSON.stringify(body) });
+  if (r.status === 401) { localStorage.removeItem(K); show(); throw new Error("המפתח לא תקין"); }
+  const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
+}
+async function load() {
+  const v = await call({ op: "status" });
+  const pcMin = v.pc?.at ? (Date.now() - Date.parse(v.pc.at)) / 60000 : Infinity;
+  $("state").innerHTML =
+    `<div class="row"><span>בריף היום (${esc(v.brief.today)})</span><span class="${v.brief.done ? "ok" : "bad"}">${v.brief.done ? "יצא" + (v.brief.at ? " " + hm(v.brief.at) : "") : "לא יצא"}</span></div>` +
+    `<div class="row"><span>המחשב דיווח</span><span class="${pcMin < 90 ? "ok" : "bad"}">${v.pc?.at ? ago(v.pc.at) : "אין נתון"}</span></div>` +
+    `<div class="row"><span>סנכרון נתונים</span><span class="${v.sync?.ok ? "ok" : "warn"}">${v.sync?.lastRun ? ago(v.sync.lastRun) : "אין נתון"}</span></div>` +
+    `<div class="row"><span>נבדק</span><span>${esc(hm(Date.parse(v.now)))}</span></div>`;
+  $("urgent").innerHTML = `<div class="row"><span>משימות דחופות פתוחות</span><span class="${v.urgent.length ? "warn" : "ok"}">${v.urgent.length}</span></div>` +
+    v.urgent.map((u) => `<div class="m">• ${esc(u.chat)}: ${esc(u.text)}</div>`).join("");
+  $("thread").innerHTML = v.thread.length ? v.thread.map((m) => `<div class="m"><b>${m.from === "duet" ? "Duet" : "אלון"} · ${esc(m.at ? hm(Date.parse(m.at)) : "")}</b>${esc(m.body)}</div>`).join("") : '<div class="sm">עוד אין הודעות.</div>';
+}
+async function send(to) {
+  const body = $("body").value.trim(); if (!body) return;
+  $("msg").textContent = "שולח…";
+  try { await call({ op: "post", to, body }); $("body").value = ""; $("msg").textContent = to === "mgr" ? "נשלח לאלון." : "נשלח לרוני."; await load(); }
+  catch (e) { $("msg").textContent = "לא נשלח: " + e.message; }
+}
+function show() { const has = !!localStorage.getItem(K); $("login").classList.toggle("hide", has); $("app").classList.toggle("hide", !has); if (has) load().catch((e) => { $("state").textContent = "שגיאה: " + e.message; }); }
+$("save").onclick = () => { const k = $("k").value.trim(); if (k.length >= 32) { localStorage.setItem(K, k); $("k").value = ""; show(); } };
+$("toMgr").onclick = () => send("mgr"); $("toOwner").onclick = () => send("owner");
+$("forget").onclick = (e) => { e.preventDefault(); localStorage.removeItem(K); show(); };
+show();
+</script></main></body></html>

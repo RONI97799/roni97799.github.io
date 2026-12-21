@@ -13,25 +13,41 @@ button{width:100%;margin-top:8px;background:#1b6f73;color:#fff;border:0;border-r
 .sm{font-size:12px;color:#5b6a73;margin-top:6px}.hide{display:none}
 </style></head><body><main>
 <h1>RBA · דף Duet</h1>
-<div id="login" class="card hide"><label for="k">מפתח Duet (פעם אחת)</label><input id="k" type="password" autocomplete="off">
-<button id="save">שמור</button><div class="sm">המפתח נשמר רק בדפדפן הזה. הוא לא נשלח בכתובת.</div></div>
+<div id="login" class="card hide"><b>כניסה לשבוע</b><div class="sm">הכפתור שולח קישור כניסה ל-Gmail של רוני (מאת Supabase Auth). פותחים את המייל ולוחצים על הקישור. הכניסה טובה ל-7 ימים. אין מפתח להקליד.</div>
+<button id="sendLink">שלח קישור כניסה</button><div class="sm" id="linkMsg"></div></div>
 <div id="app" class="hide">
 <div class="card" id="state"></div>
 <div class="card" id="urgent"></div>
 <div class="card"><b>השיחה עם אלון</b><div id="thread"></div></div>
 <div class="card"><textarea id="body" rows="3" maxlength="1000" placeholder="הודעה…"></textarea>
 <button id="toMgr">שלח לאלון</button><button id="toOwner" style="background:#6a4c93">שלח לרוני</button><div class="sm" id="msg"></div></div>
-<div class="sm"><a href="#" id="forget">להסיר את המפתח מהדפדפן</a></div>
+<div class="sm"><a href="#" id="forget">לצאת מהדף בדפדפן הזה</a></div>
 </div>
 <script>
-const API = "https://elqaokrelwbvlzyrhmny.supabase.co/functions/v1/duet", K = "rba-duet-key";
+const SUPA = "https://elqaokrelwbvlzyrhmny.supabase.co", API = SUPA + "/functions/v1/duet", K = "rba-duet-key", S = "rba-duet-session";
+const PUB = "sb_publishable_NJvgDzEwaYeiMaglF5ET2A_D65CaSA9"; // public by design, like any web app's
+// A sign-in link lands here with the session in the address (#access_token=…). Keep it in this browser, clean the address.
+(() => { const h = new URLSearchParams(location.hash.slice(1)); if (h.get("access_token") && h.get("refresh_token")) {
+  localStorage.setItem(S, JSON.stringify({ a: h.get("access_token"), r: h.get("refresh_token"), e: Date.now() / 1000 + Number(h.get("expires_in") || 3600) }));
+  history.replaceState(null, "", location.pathname); } })();
+async function auth() {
+  const key = localStorage.getItem(K); if (key) return { "x-duet-key": key };
+  let x = JSON.parse(localStorage.getItem(S) || "null"); if (!x) return null;
+  if (x.e * 1000 < Date.now() + 60000) {
+    const r = await fetch(SUPA + "/auth/v1/token?grant_type=refresh_token", { method: "POST", headers: { apikey: PUB, "content-type": "application/json" }, body: JSON.stringify({ refresh_token: x.r }) });
+    if (!r.ok) { localStorage.removeItem(S); return null; }
+    const j = await r.json(); x = { a: j.access_token, r: j.refresh_token, e: Date.now() / 1000 + Number(j.expires_in || 3600) }; localStorage.setItem(S, JSON.stringify(x));
+  }
+  return { authorization: "Bearer " + x.a };
+}
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const ago = (iso) => { const m = Math.round((Date.now() - Date.parse(iso)) / 60000); return isNaN(m) ? "לא ידוע" : m < 60 ? `לפני ${m} דקות` : m < 2880 ? `לפני ${Math.round(m / 60)} שעות` : `לפני ${Math.round(m / 1440)} ימים`; };
 const hm = (ms) => new Intl.DateTimeFormat("he-IL", { timeZone: "Asia/Jerusalem", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ms));
 async function call(body) {
-  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", "x-duet-key": localStorage.getItem(K) || "" }, body: JSON.stringify(body) });
-  if (r.status === 401) { localStorage.removeItem(K); show(); throw new Error("המפתח לא תקין"); }
+  const a = await auth(); if (!a) { show(); throw new Error("צריך כניסה"); }
+  const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json", ...a }, body: JSON.stringify(body) });
+  if (r.status === 401) { localStorage.removeItem(K); localStorage.removeItem(S); show(); throw new Error("הכניסה פגה, צריך קישור חדש"); }
   const j = await r.json(); if (!r.ok) throw new Error(j.error || r.status); return j;
 }
 async function load() {
@@ -52,9 +68,12 @@ async function send(to) {
   try { await call({ op: "post", to, body }); $("body").value = ""; $("msg").textContent = to === "mgr" ? "נשלח לאלון." : "נשלח לרוני."; await load(); }
   catch (e) { $("msg").textContent = "לא נשלח: " + e.message; }
 }
-function show() { const has = !!localStorage.getItem(K); $("login").classList.toggle("hide", has); $("app").classList.toggle("hide", !has); if (has) load().catch((e) => { $("state").textContent = "שגיאה: " + e.message; }); }
-$("save").onclick = () => { const k = $("k").value.trim(); if (k.length >= 32) { localStorage.setItem(K, k); $("k").value = ""; show(); } };
+function show() { const has = !!(localStorage.getItem(K) || localStorage.getItem(S)); $("login").classList.toggle("hide", has); $("app").classList.toggle("hide", !has); if (has) load().catch((e) => { $("state").textContent = "שגיאה: " + e.message; }); }
+$("sendLink").onclick = async () => { $("linkMsg").textContent = "שולח…";
+  try { const r = await fetch(API, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ op: "send_link" }) }); const j = await r.json();
+    $("linkMsg").textContent = r.ok ? (j.note === "link sent" ? "נשלח. פותחים את המייל מ-Supabase Auth ולוחצים על הקישור." : "כבר נשלח קישור ב-12 השעות האחרונות. הוא במייל.") : "לא נשלח: " + (j.error || r.status); }
+  catch (e) { $("linkMsg").textContent = "לא נשלח: " + e.message; } };
 $("toMgr").onclick = () => send("mgr"); $("toOwner").onclick = () => send("owner");
-$("forget").onclick = (e) => { e.preventDefault(); localStorage.removeItem(K); show(); };
+$("forget").onclick = (e) => { e.preventDefault(); localStorage.removeItem(K); localStorage.removeItem(S); show(); };
 show();
 </script></main></body></html>

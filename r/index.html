@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>הוזמנת לחדר | בחירה קשה למבוגרים</title>
+<!-- The page behind invite links: rbaapps.com/r/?c=CODE (src/lib/invite.ts).
+     Publishing it on rbaapps.com is Roni's call. -->
+<meta property="og:title" content="הוזמנת לחדר בבחירה קשה למבוגרים 🌶️">
+<meta property="og:description" content="לחצו כדי להצטרף למשחק. 18+">
+<meta name="robots" content="noindex">
+<style>
+  :root { --blue:#2F6BFF; --red:#FF3B4E; --ink:#10131A; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--ink); color:#fff; font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+         display:flex; align-items:center; justify-content:center; padding:24px 16px; text-align:center; }
+  main { max-width:380px; width:100%; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  .code { font-size:40px; font-weight:900; letter-spacing:8px; margin:14px 0 22px; }
+  a.btn { display:block; border-radius:16px; padding:15px; font-weight:800; font-size:17px; text-decoration:none; color:#fff; margin-top:12px; }
+  .open { background:var(--blue); } .store { background:var(--red); }
+  p { color:rgba(255,255,255,.75); font-size:14px; line-height:1.5; }
+</style>
+</head>
+<body>
+<main>
+  <h1>הוזמנת לחדר 🌶️</h1>
+  <p>בחירה קשה למבוגרים · 18+</p>
+  <div class="code" id="code">------</div>
+  <a class="btn open" id="open" href="toughchoice18://">פתיחה במשחק</a>
+  <a class="btn store" href="https://apps.apple.com/app/id6835562182">הורדה מ-App Store</a>
+  <p>אחרי ההתקנה: "הצטרף עם קוד" ומקלידים את הקוד שלמעלה.</p>
+</main>
+<script>
+  var m = location.search.match(/[?&]c=([A-Za-z0-9]{6})/);
+  if (m) {
+    var code = m[1].toUpperCase();
+    document.getElementById('code').textContent = code;
+    var link = 'toughchoice18://join/' + code;
+    document.getElementById('open').href = link;
+    // Try the app right away; if it isn't installed, the buttons stay on screen.
+    location.href = link;
+  }
+</script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 User-agent: *
 Disallow: /duet/
+Disallow: /r/
 Allow: /
 Sitemap: https://rbaapps.com/sitemap.xml

@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>שש בש עם חברים אונליין · Backgammon Online with Friends</title>
+<meta name="description" content="שש בש מול חבר בקוד או מול המחשב. Backgammon with a friend by room code, or vs the computer.">
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 0%,#1f3a2b,#08120d);color:#f4ecd8;font-family:system-ui,"Segoe UI",Arial,sans-serif;text-align:center;padding:24px;box-sizing:border-box}
+.c{max-width:420px}h1{font-size:34px;margin:0 0 6px;color:#e8c66b}p{color:#c9c2ae;line-height:1.5}
+.code{display:inline-block;margin:14px 0;padding:10px 18px;border-radius:14px;background:#e8c66b;color:#2a1a05;font:800 28px system-ui;letter-spacing:4px;direction:ltr}
+a.b{display:block;margin:12px 0;padding:16px;border-radius:16px;background:#e8c66b;color:#2a1a05;font-weight:800;text-decoration:none}
+a.g{background:transparent;border:1.5px solid #e8c66b88;color:#e8c66b}
+small{color:#8f988f}
+</style></head><body><div class="c">
+<h1>שש בש עם חברים אונליין</h1>
+<p>Backgammon Online with Friends</p>
+<div id="room" hidden><p>חבר הזמין אותך לחדר · Your room code:</p><div class="code" id="code"></div><p><a class="b" id="open" href="#">פתח את החדר במשחק · Open in the game</a></p></div>
+<span class="b" id="ios" aria-disabled="true" style="opacity:.55;cursor:default">App Store · בקרוב</span>
+<span class="b g" id="and" aria-disabled="true" style="opacity:.55;cursor:default">Google Play · בקרוב</span>
+<p><small>אין לכם עדיין את המשחק? מורידים, ואז מזינים את הקוד ב"מול חבר אונליין".<br>No game yet? Install it, then enter the code in "מול חבר אונליין".</small></p>
+<p><small><a href="/backgammon-legal/" style="color:#8f988f">תנאים ופרטיות · Terms &amp; privacy</a> · r.b.a.app977@gmail.com</small></p>
+</div>
+<script>
+// Same page for everyone: the friend's phone picks its store; ?room=ABCDE also offers to open the room in the game.
+var ua=navigator.userAgent||'',ios=/iPhone|iPad|iPod/i.test(ua),and=/Android/i.test(ua);
+if(ios)document.getElementById('and').style.display='none';
+if(and)document.getElementById('ios').style.display='none';
+var m=(location.search.match(/[?&]room=([A-Za-z0-9]{5})/)||[])[1];
+if(m){m=m.toUpperCase();document.getElementById('room').hidden=false;document.getElementById('code').textContent=m;
+ var deep='sheshbesh://room/'+m;document.getElementById('open').href=deep;}
+</script>
+</body></html>
